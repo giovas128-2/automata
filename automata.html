@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simulador de autómata finito · q0 – qz</title>
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#eef8f1; --panel:#ffffff; --line:#cfe6d6; --ink:#103b22; --muted:#527a62; --strong:#12743a;
+  --edge:#1b8c4d; --edge-op:.16; --trail:#27a05e; --hot:#00c853; --node:#a9dcbc;
+  --accent:#1f9d55; --accent-ink:#ffffff; --err:#b3261e;
+  --shadow:0 1px 2px rgba(16,59,34,.06),0 6px 18px rgba(16,59,34,.05);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#07170e; --panel:#0d2617; --line:#1d4630; --ink:#d7f5e1; --muted:#86b896; --strong:#8dff9f;
+    --edge:#3ddc84; --edge-op:.13; --trail:#2fbf71; --hot:#8dff9f; --node:#1d4630;
+    --accent:#2fbf71; --accent-ink:#04140a; --err:#ff8a80; --shadow:0 1px 2px rgba(0,0,0,.45);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#07170e; --panel:#0d2617; --line:#1d4630; --ink:#d7f5e1; --muted:#86b896; --strong:#8dff9f;
+  --edge:#3ddc84; --edge-op:.13; --trail:#2fbf71; --hot:#8dff9f; --node:#1d4630;
+  --accent:#2fbf71; --accent-ink:#04140a; --err:#ff8a80; --shadow:0 1px 2px rgba(0,0,0,.45);
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.top{background:var(--panel);border-bottom:1px solid var(--line)}
+.in{max-width:1180px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.01em}
+.brand svg{color:var(--accent);flex:none}
+.tag{font:.78rem ui-monospace,Menlo,Consolas,monospace;color:var(--strong);border:1px solid var(--line);background:var(--bg);padding:3px 10px;border-radius:999px;white-space:nowrap}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 20px 40px}
+h1{font-size:1.6rem;line-height:1.25;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 18px;max-width:62ch}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:10px 14px;box-shadow:var(--shadow)}
+.kpi b{display:block;font:700 1.35rem/1.2 ui-monospace,Menlo,Consolas,monospace;color:var(--strong)}
+.kpi span{font-size:.76rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.card>h2{margin:0;padding:11px 16px;border-bottom:1px solid var(--line);font-size:.74rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.bd{padding:16px}
+form.bd{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.fld{flex:1 1 220px;display:grid;gap:4px}
+.fld label{font-size:.78rem;font-weight:600;color:var(--muted)}
+input[type=text]{width:100%;min-width:0;font:inherit;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button{font:inherit;font-weight:600;padding:10px 20px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer}
+button.ghost{background:transparent;color:var(--strong)}
+input:focus-visible,button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.opts{display:flex;flex-wrap:wrap;gap:8px 24px;padding:0 16px 14px;color:var(--muted);font-size:.88rem}
+.opts label{display:flex;gap:8px;align-items:center}
+.opts input{accent-color:var(--accent)}
+#err{color:var(--err);padding:0 16px;min-height:0;font-size:.9rem}
+#err:not(:empty){padding-bottom:12px}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:16px;align-items:start;margin-top:16px}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.side{display:grid;gap:16px}
+svg.d{display:block;width:100%;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;padding:0 16px 14px;color:var(--muted);font-size:.8rem}
+.legend i{display:inline-block;vertical-align:middle;margin-right:6px}
+.l-hot{width:22px;border-top:3px solid var(--hot)}
+.l-trail{width:22px;border-top:2px solid var(--trail)}
+.l-back{width:22px;border-top:2px dashed var(--trail)}
+.l-ini{width:14px;height:14px;border-radius:50%;border:2px dashed var(--edge)}
+.l-fin{width:14px;height:14px;border-radius:50%;border:3px double var(--strong)}
+.e{stroke:var(--edge);stroke-width:1;opacity:calc(var(--edge-op)*.6);fill:none;transition:stroke .3s,opacity .3s}
+.loop{opacity:.4;stroke-width:1.4}
+.e.trail{stroke:var(--trail);stroke-width:2.2;opacity:.95}
+.e.hot{stroke:var(--hot);stroke-width:3.4;opacity:1;filter:drop-shadow(0 0 4px var(--hot))}
+.e.back{stroke-dasharray:6 5}
+.edges.off .e:not(.trail):not(.hot){opacity:0}
+.n{fill:var(--node);stroke:var(--edge);stroke-width:1;transition:fill .3s;transform-box:fill-box;transform-origin:center}
+.n.seen{fill:var(--trail)}
+.n.hot{fill:var(--hot);animation:pulse 1s ease-in-out infinite}
+.ring{fill:none;stroke:var(--edge);stroke-width:1.5;opacity:0;transition:opacity .3s}
+.ring.show{opacity:1}
+.ring.ini{stroke-dasharray:3 3}
+.ring.fin{stroke:var(--strong);stroke-width:2.2}
+.lbl{fill:var(--muted);font:12.5px ui-monospace,Menlo,Consolas,monospace;text-anchor:middle;dominant-baseline:central}
+.lbl.hot{fill:var(--strong);font-weight:700}
+@keyframes pulse{50%{transform:scale(1.5)}}
+@media(prefers-reduced-motion:reduce){.n.hot{animation:none}.out span{animation:none}}
+.out{min-height:2.9rem;font:700 2.2rem/1.3 ui-monospace,Menlo,Consolas,monospace;color:var(--strong);word-break:break-all}
+.out span{display:inline-block;white-space:pre;animation:pop .35s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(-8px) scale(.6)}}
+#st{color:var(--muted);font-size:.88rem;min-height:1.4em}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;text-align:right;font:600 .95rem ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{padding:2px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line);font:.85rem ui-monospace,Menlo,Consolas,monospace}
+.chip.now{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.arr{color:var(--muted)}
+ol{margin:0;padding-left:1.6em;max-height:200px;overflow:auto;font:.85rem/1.75 ui-monospace,Menlo,Consolas,monospace}
+ol:empty::before{content:"Todavía no hay pasos";color:var(--muted);font-family:system-ui,sans-serif;margin-left:-1.6em}
+.def{margin-top:16px}
+.def pre{margin:0;font:.88rem/1.8 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;color:var(--ink)}
+.def p{margin:10px 0 0;color:var(--muted);font-size:.9rem}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.col{padding:14px 16px;border-right:1px solid var(--line)}
+.col:last-child{border-right:0}
+@media(max-width:900px){.cols{grid-template-columns:1fr}.col{border-right:0;border-bottom:1px solid var(--line)}}
+.col h3{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 4px;font-size:.95rem}
+.nota{margin:0 0 10px;color:var(--muted);font-size:.82rem}
+.badge{font:600 .72rem ui-monospace,Menlo,Consolas,monospace;letter-spacing:0;text-transform:none;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:var(--bg);white-space:nowrap}
+.badge:empty{display:none}
+.badge.ok{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.badge.bad{border-color:var(--err);color:var(--err)}
+.scroll{max-height:260px;overflow:auto}
+table{width:100%;border-collapse:collapse;font:.82rem ui-monospace,Menlo,Consolas,monospace}
+th{text-align:left;color:var(--muted);font-weight:600}
+th,td{padding:4px 6px;border-bottom:1px solid var(--line);word-break:break-all}
+td.er{color:var(--err)}
+.chk{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:.88rem}
+.chk li{display:grid;grid-template-columns:1.3em 1fr;gap:6px}
+.chk .ok b{color:var(--strong)}
+.chk .no,.chk .no b{color:var(--err)}
+.chk .inf{color:var(--muted)}
+.chk:empty::before,.scroll:has(table:empty)::before{content:'Prueba una palabra para ver el análisis';color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <div class="brand">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3 20 15 6 19Z"/><circle cx="12" cy="3" r="1.7" fill="currentColor"/><circle cx="20" cy="15" r="1.7" fill="currentColor"/><circle cx="6" cy="19" r="1.7" fill="currentColor"/></svg>
+    <span>Simulador de autómata</span>
+  </div>
+  <span class="tag">59 símbolos</span>
+</div></header>
+
+<main class="wrap">
+  <h1>Un autómata con 60 estados</h1>
+  <p class="sub">Escribe una palabra o frase y mira cómo el autómata la va recorriendo: salta de estado en estado y va soltando cada carácter conforme llega. Se queda en el estado de la última letra.</p>
+
+  <div class="kpis">
+    <div class="kpi"><b>60</b><span>Estados</span></div>
+    <div class="kpi"><b>59</b><span>Símbolos</span></div>
+    <div class="kpi"><b>3540</b><span>Transiciones</span></div>
+    <div class="kpi"><b>q0</b><span>Arranca aquí</span></div>
+  </div>
+
+  <section class="card" aria-label="Entrada">
+    <form id="f" class="bd" autocomplete="off">
+      <div class="fld"><label for="w">Escribe tu palabra o frase</label>
+        <input type="text" id="w" value="hola mundo" placeholder="Por ejemplo: hola mundo" maxlength="40"></div>
+      <button type="submit">Probar</button>
+      <button type="button" class="ghost" id="clr">Limpiar</button>
+    </form>
+    <div class="opts">
+      <label>Velocidad <input type="range" id="vel" min="150" max="1200" step="50" value="750"></label>
+      <label><input type="checkbox" id="all" checked> Ver todas las conexiones</label>
+    </div>
+    <div id="err" role="alert"></div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2>El diagrama</h2>
+      <div class="bd"><svg id="svg" class="d" viewBox="0 0 680 680" role="img" aria-label="Autómata de 60 estados acomodados en círculo"></svg></div>
+      <div class="legend">
+        <span><i class="l-ini"></i>q0: de aquí arranca</span>
+        <span><i class="l-fin"></i>Estado final: el de la última letra</span>
+        <span><b class="mono">q</b> = palabra vacía</span>
+        <span><i class="l-hot"></i>Transición actual</span>
+        <span><i class="l-trail"></i>Recorrida</span>
+        
+      </div>
+    </section>
+    <div class="side">
+      <section class="card"><h2>Lo que va soltando</h2><div class="bd">
+        <div class="out" id="out" aria-live="polite"></div><div id="st"></div></div></section>
+      <section class="card"><h2>Resumen</h2><div class="bd">
+        <dl class="kv">
+          <dt>Lo que escribiste</dt><dd id="m-in">—</dd>
+          <dt>Largo</dt><dd id="m-len">—</dd>
+          <dt>Pasos</dt><dd id="m-tr">—</dd>
+          <dt>Estados distintos</dt><dd id="m-vis">—</dd>
+          <dt>Estado actual</dt><dd id="m-act">—</dd>
+          <dt>Estado final</dt><dd id="m-fin">—</dd>
+        </dl></div></section>
+      <section class="card"><h2>Por dónde pasó</h2><div class="bd"><div class="chips" id="path"></div></div></section>
+      <section class="card"><h2>Paso a paso</h2><div class="bd"><ol id="log"></ol></div></section>
+    </div>
+  </div>
+
+  <section class="card def"><h2>Análisis léxico, sintáctico y semántico <span class="badge" id="ver"></span></h2>
+  <div class="cols">
+    <div class="col"><h3>1 · Léxico <span class="badge" id="b-lex">—</span></h3><p class="nota">Parte lo que escribiste en tokens y te dice por qué estado pasa cada carácter.</p><div class="scroll"><table id="t-lex"></table></div></div>
+    <div class="col"><h3>2 · Sintáctico <span class="badge" id="b-sin">—</span></h3><p class="nota">Checa que la frase esté bien armada: espacios, paréntesis, corchetes y demás.</p><ul class="chk" id="u-sin"></ul></div>
+    <div class="col"><h3>3 · Semántico <span class="badge" id="b-sem">—</span></h3><p class="nota">Comprueba que todo tenga sentido: lo que soltó, las transiciones y dónde terminó.</p><ul class="chk" id="u-sem"></ul></div>
+  </div>
+</section>
+<section class="card def"><h2>Definición formal</h2><div class="bd">
+<pre>M = (Q, Σ, δ, q0, F)
+Q = {q0, qa, …, qz, q, q!, q", …, qñ, …, q¬}        60 estados
+Σ = {a, …, z, ␣, ! " # … ñ … ¬}
+δ(p, x) = qx                   para todo p ∈ Q y todo x ∈ Σ (␣ → q)
+q0 = estado inicial            F = Q ∖ {q0}</pre>
+    <p>Estés donde estés, al leer un carácter te vas al estado de ese carácter; el espacio te manda al estado q, el que no lleva nada después. Cuando se acaba la frase, el estado donde quedaste es el final: el de la última letra. Si un carácter se repite, el autómata se queda dando vueltas en el bucle del mismo estado.</p>
+  </div></section>
+</main>
+
+<script>
+(()=>{
+const LETRAS="abcdefghijklmnopqrstuvwxyz", INICIAL="q0";
+const EXTRA='!"#$%&/()=?¡]*¨[ñ{^;:_-´+~`<>|°¬';
+const ALFABETO=[...LETRAS," ",...EXTRA];
+const estadoDe=c=>c===" "?"q":"q"+c;
+const ESTADOS=[INICIAL,...ALFABETO.map(estadoDe)];
+const TRANS={};
+for(const e of ESTADOS)for(const c of ALFABETO)TRANS[e+"|"+c]=estadoDe(c);
+
+const normalizar=t=>[...t.normalize("NFC").toLowerCase()].map(c=>ALFABETO.includes(c)?c:c.normalize("NFD").replace(/[\u0300-\u036f]/g,"")).join("");
+function*recorrer(p){let e=INICIAL;for(const l of p){const d=TRANS[e+"|"+l];yield[e,l,d];e=d}}
+
+const $=id=>document.getElementById(id), NS="http://www.w3.org/2000/svg", C=340, R=255;
+const svg=$("svg"), out=$("out"), pathEl=$("path"), log=$("log"), st=$("st");
+const el=(n,a,p)=>{const x=document.createElementNS(NS,n);for(const k in a)x.setAttribute(k,a[k]);p.appendChild(x);return x};
+const N=ESTADOS.length;
+const pos=ESTADOS.map((_,i)=>{const a=-Math.PI/2+2*Math.PI*i/N;return{a,x:C+R*Math.cos(a),y:C+R*Math.sin(a)}});
+
+const gE=el("g",{class:"edges"},svg), gL=el("g",{},svg), gN=el("g",{},svg);
+const edges={}, loops=[], nodes=[], labels=[], rings=[];
+for(let i=0;i<N;i++)for(let j=i+1;j<N;j++)
+  edges[i+"-"+j]=el("line",{class:"e",x1:pos[i].x,y1:pos[i].y,x2:pos[j].x,y2:pos[j].y},gE);
+pos.forEach((p,i)=>{
+  loops[i]=el("circle",{class:"e loop",cx:C+(R+12)*Math.cos(p.a),cy:C+(R+12)*Math.sin(p.a),r:7},gL);
+  nodes[i]=el("circle",{class:"n",cx:p.x,cy:p.y,r:5.5},gN);
+  rings[i]=el("circle",{class:i===0?"ring ini show":"ring",cx:p.x,cy:p.y,r:10},gN);
+  labels[i]=el("text",{class:"lbl",x:C+(R+34)*Math.cos(p.a),y:C+(R+34)*Math.sin(p.a)},gN);
+  labels[i].textContent=ESTADOS[i];
+});
+
+const idx=s=>ESTADOS.indexOf(s);
+const lineFor=(a,b)=>{const i=idx(a),j=idx(b);return i===j?loops[i]:edges[Math.min(i,j)+"-"+Math.max(i,j)]};
+let run=0, hotEls=[];
+const sleep=()=>new Promise(r=>setTimeout(r,1350-$("vel").value));
+const M={in:$("m-in"),len:$("m-len"),tr:$("m-tr"),vis:$("m-vis"),act:$("m-act"),fin:$("m-fin")};
+const metrics=(i,l,t,v,a,f="—")=>{M.in.textContent=i;M.len.textContent=l;M.tr.textContent=t;M.vis.textContent=v;M.act.textContent=a;M.fin.textContent=f};
+
+function limpiar(){
+  svg.querySelectorAll(".trail,.hot,.seen,.back").forEach(n=>n.classList.remove("trail","hot","seen","back"));
+  svg.querySelectorAll(".ring.fin").forEach(n=>n.classList.remove("show","fin"));
+  out.innerHTML=pathEl.innerHTML=log.innerHTML=st.textContent="";
+  hotEls=[]; metrics("—","—","—","—","—"); limpiaAnalisis();
+}
+function cooling(){
+  hotEls.forEach(x=>{x.classList.remove("hot");if(x.classList.contains("e"))x.classList.add("trail");else if(x.classList.contains("n"))x.classList.add("seen")});
+  hotEls=[];
+}
+function chip(s){
+  pathEl.querySelectorAll(".now").forEach(c=>c.classList.remove("now"));
+  if(pathEl.children.length)pathEl.insertAdjacentHTML("beforeend",'<span class="arr">→</span>');
+  const c=document.createElement("span");c.className="chip now";c.textContent=s;pathEl.appendChild(c);
+}
+function encender(...els){els.forEach(x=>x.classList.add("hot"));hotEls=els}
+
+const PARES={')':'(',']':'[','}':'{'}, ABRE='([{¡', CIERRA=')]}';
+function lexico(p){
+  const cs=[...p], t=[];
+  for(let i=0;i<cs.length;){
+    const c=cs[i];
+    if(/[a-zñ]/.test(c)){let j=i;while(j<cs.length&&/[a-zñ]/.test(cs[j]))j++;t.push({l:cs.slice(i,j).join(''),t:'PALABRA',pos:i});i=j;continue}
+    const tipo=c===' '?'ESPACIO':!ALFABETO.includes(c)?'ERROR':ABRE.includes(c)?'ABRE':CIERRA.includes(c)?'CIERRA':'SÍMBOLO';
+    t.push({l:c,t:tipo,pos:i});i++;
+  }
+  return t;
+}
+function sintactico(tk){
+  const r=[], ini=tk[0].t==='ESPACIO', fin=tk[tk.length-1].t==='ESPACIO';
+  r.push(ini||fin?['no','Sobra un espacio al '+(ini?'inicio':'final')+' de la frase']:['ok','Sin espacios de sobra al inicio ni al final']);
+  const dob=tk.findIndex((x,i)=>i&&x.t==='ESPACIO'&&tk[i-1].t==='ESPACIO');
+  r.push(dob>=0?['no','Hay espacios dobles en la posición '+(tk[dob].pos+1)]:['ok','Un solo espacio entre cada cosa']);
+  const pila=[], err=[];
+  for(const x of tk){
+    if(x.t==='ABRE')pila.push(x);
+    else if(x.t==='CIERRA'){const a=pila.pop();if(!a||PARES[x.l]!==a.l)err.push('«'+x.l+'» en la posición '+(x.pos+1)+(a?' no empata con «'+a.l+'»':' no tiene con qué abrir'))}
+    else if(x.l==='!'&&pila.length&&pila[pila.length-1].l==='¡')pila.pop();
+  }
+  pila.forEach(a=>err.push('«'+a.l+'» en la posición '+(a.pos+1)+' se quedó sin cerrar'));
+  r.push(err.length?['no',err[0]+(err.length>1?' (+'+(err.length-1)+' más)':'')]:['ok','Los delimitadores cuadran: ( ) [ ] { } ¡ !']);
+  return r;
+}
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const badge=(id,c,t)=>{const b=$(id);b.className='badge '+c;b.textContent=t};
+const lista=(id,it)=>{$(id).innerHTML=it.map(([c,t])=>`<li class='${c}'><b>${c==='ok'?'✓':c==='no'?'✗':'•'}</b><span>${esc(t)}</span></li>`).join('')};
+let sinOk=true;
+function limpiaAnalisis(){
+  $('t-lex').innerHTML=$('u-sin').innerHTML=$('u-sem').innerHTML='';
+  ['b-lex','b-sin','b-sem'].forEach(i=>badge(i,'','—'));badge('ver','','');
+}
+function analizar(p){
+  const tk=lexico(p), er=tk.filter(x=>x.t==='ERROR');
+  $('t-lex').innerHTML='<tr><th>Lexema</th><th>Tipo</th><th>Estados</th></tr>'+tk.map(x=>`<tr><td>${esc(x.l===' '?'␣':x.l)}</td><td${x.t==='ERROR'?' class=er':''}>${x.t}</td><td>${x.t==='ERROR'?'—':esc([...x.l].map(estadoDe).join(' '))}</td></tr>`).join('');
+  badge('b-lex',er.length?'bad':'ok',er.length?er.length+' error(es)':tk.length+(tk.length===1?' token':' tokens'));
+  if(er.length){
+    lista('u-sin',[['inf','Lo salté: hay errores léxicos']]);lista('u-sem',[['inf','Lo salté: hay errores léxicos']]);
+    badge('b-sin','','—');badge('b-sem','','—');badge('ver','bad','Con errores');
+    return;
+  }
+  const s=sintactico(tk);sinOk=!s.some(x=>x[0]==='no');
+  lista('u-sin',s);badge('b-sin',sinOk?'ok':'bad',sinOk?'Correcto':'Con errores');
+  lista('u-sem',[['inf','Se revisa cuando termine el recorrido…']]);
+}
+function semantico(p,pasos,emitido){
+  const palabras=lexico(p).filter(x=>x.t==='PALABRA').map(x=>x.l);
+  const r=[
+    emitido===p?['ok','Lo que soltó es justo lo que escribiste']:['no','Lo que soltó no coincide con lo que escribiste'],
+    pasos.every(([o,l,d])=>!l||TRANS[o+'|'+l]===d)?['ok','Todas las transiciones δ existen y cuadran']:['no','Hay transiciones que no cuadran'],
+    pasos.length&&pasos[pasos.length-1][2]===estadoDe([...p].pop())&&pasos[pasos.length-1][2]!==INICIAL?['ok','Terminó en '+pasos[pasos.length-1][2]+', el estado de la última letra: el autómata acepta la frase']:['no','No terminó en el estado de la última letra'],
+    ['inf','Palabras que encontró ('+palabras.length+'): '+(palabras.join(', ')||'ninguna')]
+  ];
+  const bad=r.some(x=>x[0]==='no');
+  lista('u-sem',r);badge('b-sem',bad?'bad':'ok',bad?'Con errores':'Correcto');
+  badge('ver',sinOk&&!bad?'ok':'bad',sinOk&&!bad?'Sin errores':'Con errores');
+}
+
+async function ejecutar(palabra){
+  const id=++run; limpiar(); analizar(palabra);
+  const visitados=new Set([INICIAL]); let trans=0; const pasos=[]; let emitido='';
+  encender(nodes[0],labels[0]); chip(INICIAL); st.textContent="Va corriendo…";
+  metrics(palabra,palabra.length,0,1,INICIAL);
+  for(const [o,l,d] of recorrer(palabra)){
+    await sleep(); if(id!==run)return;
+    cooling();
+    const ln=lineFor(o,d), j=idx(d);
+    ln.parentNode.appendChild(ln);
+    
+    encender(ln,nodes[j],labels[j]); chip(d);
+    const li=document.createElement("li");
+    if(l){const s=document.createElement("span");s.textContent=l;out.appendChild(s);const v=l===" "?"␣":l;li.textContent=o+" —"+v+"→ "+d+"   suelta: "+v+(l===" "?" (espacio)":"")}
+    
+    log.appendChild(li); log.scrollTop=log.scrollHeight;
+    visitados.add(d); trans++; pasos.push([o,l,d]); if(l)emitido+=l;
+    metrics(palabra,palabra.length,trans,visitados.size,(d==="q"?"q (espacio)":d)+(trans===palabra.length?" (final)":""),trans===palabra.length?(d==="q"?"q (espacio)":d):"—");
+  }
+  const fin=pasos[pasos.length-1][2]; rings[idx(fin)].classList.add("show","fin"); st.textContent="Listo ✓ — se quedó en "+(fin==="q"?"q (espacio)":fin)+", el estado de la última letra"; semantico(palabra,pasos,emitido);
+}
+
+$("f").addEventListener("submit",e=>{
+  e.preventDefault();
+  const p=normalizar($("w").value);
+  const malos=[...new Set([...p].filter(c=>!ALFABETO.includes(c)))];
+  if(!p||malos.length){run++;limpiar();if(p)analizar(p);$("err").textContent=p?"Ese carácter no lo conozco: "+malos.map(c=>"«"+c+"»").join(" ")+". Usa letras, ñ, espacios o los símbolos de la lista.":"Escribe algo primero.";return}
+  $("err").textContent=""; ejecutar(p);
+});
+$("clr").addEventListener("click",()=>{run++;limpiar();$("err").textContent="";$("w").value="";$("w").focus()});
+$("all").addEventListener("change",e=>gE.classList.toggle("off",!e.target.checked));
+})();
+</script>
+</body>
+</html>
